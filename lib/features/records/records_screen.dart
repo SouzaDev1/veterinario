@@ -562,6 +562,7 @@ class _FarmManagementScreenState extends State<FarmManagementScreen> {
         ),
       );
       await _editProfile();
+      if (!mounted) return;
       if (_profile == null) return;
     }
 
