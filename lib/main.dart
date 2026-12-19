@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'data/vet_database.dart';
+import 'features/records/records_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,7 +44,7 @@ class VeterinarioApp extends StatelessWidget {
               body: Center(child: CircularProgressIndicator()),
             );
           }
-          return const HomeShell();
+          return HomeShell(database: snapshot.data!);
         },
       ),
     );
@@ -82,7 +83,9 @@ class _DatabaseError extends StatelessWidget {
 }
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({required this.database, super.key});
+
+  final Database database;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -135,47 +138,14 @@ class _HomeShellState extends State<HomeShell> {
         ),
       ),
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 112),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    page.title,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                  ),
-                  const SizedBox(height: 20),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(page.icon, size: 36, color: const Color(0xFF14532D)),
-                          const SizedBox(height: 16),
-                          Text(
-                            page.message,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            page.detail,
-                            style: Theme.of(context).textTheme.bodyLarge,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+        child: switch (_selectedIndex) {
+          1 => AnimalRecordsScreen(
+              database: widget.database,
+              onManageFarms: () => setState(() => _selectedIndex = 4),
             ),
-          ),
-        ),
+          4 => FarmManagementScreen(database: widget.database),
+          _ => _PlaceholderPage(page: page),
+        },
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
@@ -214,4 +184,57 @@ class _HomePageData {
   final IconData icon;
   final String message;
   final String detail;
+}
+
+class _PlaceholderPage extends StatelessWidget {
+  const _PlaceholderPage({required this.page});
+
+  final _HomePageData page;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 112),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  page.title,
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+                const SizedBox(height: 20),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          page.icon,
+                          size: 36,
+                          color: const Color(0xFF14532D),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          page.message,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          page.detail,
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 }
