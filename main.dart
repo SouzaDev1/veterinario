@@ -1,0 +1,217 @@
+import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart';
+
+import 'data/vet_database.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(VeterinarioApp(database: VetDatabase.open()));
+}
+
+class VeterinarioApp extends StatelessWidget {
+  const VeterinarioApp({required this.database, super.key});
+
+  final Future<Database> database;
+
+  @override
+  Widget build(BuildContext context) {
+    const forest = Color(0xFF14532D);
+    return MaterialApp(
+      title: 'Veterinário',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: forest,
+          primary: forest,
+          secondary: const Color(0xFF16A34A),
+          surface: Colors.white,
+        ),
+        useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFFF7FAF7),
+        navigationBarTheme: const NavigationBarThemeData(
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        ),
+      ),
+      home: FutureBuilder<Database>(
+        future: database,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return _DatabaseError(error: snapshot.error.toString());
+          }
+          if (!snapshot.hasData) {
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return const HomeShell();
+        },
+      ),
+    );
+  }
+}
+
+class _DatabaseError extends StatelessWidget {
+  const _DatabaseError({required this.error});
+
+  final String error;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.storage_rounded, size: 48),
+              const SizedBox(height: 12),
+              const Text(
+                'Não foi possível abrir o banco local.',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(error, textAlign: TextAlign.center),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _selectedIndex = 0;
+
+  static const _pages = <_HomePageData>[
+    _HomePageData(
+      title: 'Início',
+      icon: Icons.today_rounded,
+      message: 'Sua rotina do curral aparecerá aqui.',
+      detail: 'Cadastre uma fazenda para começar a organizar seus atendimentos.',
+    ),
+    _HomePageData(
+      title: 'Animais',
+      icon: Icons.pets_rounded,
+      message: 'Nenhum animal cadastrado ainda.',
+      detail: 'Os animais serão organizados por fazenda, brinco, lote e situação.',
+    ),
+    _HomePageData(
+      title: 'Reprodução',
+      icon: Icons.autorenew_rounded,
+      message: 'Protocolos e diagnósticos em um só lugar.',
+      detail: 'As etapas D0, D8 e D10 serão calculadas com datas configuráveis.',
+    ),
+    _HomePageData(
+      title: 'Agenda',
+      icon: Icons.calendar_month_rounded,
+      message: 'Sua agenda está pronta para receber atividades.',
+      detail: 'Etapas reprodutivas e atendimentos serão reunidos por data e fazenda.',
+    ),
+    _HomePageData(
+      title: 'Mais',
+      icon: Icons.grid_view_rounded,
+      message: 'Ferramentas do Veterinário',
+      detail: 'Configurações, saúde, estoque e relatórios serão adicionados por etapas.',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final page = _pages[_selectedIndex];
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Veterinário',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 112),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    page.title,
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                  const SizedBox(height: 20),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(page.icon, size: 36, color: const Color(0xFF14532D)),
+                          const SizedBox(height: 16),
+                          Text(
+                            page.message,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            page.detail,
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('O assistente será conectado em uma etapa posterior.'),
+            ),
+          );
+        },
+        icon: const Icon(Icons.smart_toy_rounded),
+        label: const Text('Assistente'),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (index) {
+          setState(() => _selectedIndex = index);
+        },
+        destinations: [
+          for (final item in _pages)
+            NavigationDestination(icon: Icon(item.icon), label: item.title),
+        ],
+      ),
+    );
+  }
+}
+
+class _HomePageData {
+  const _HomePageData({
+    required this.title,
+    required this.icon,
+    required this.message,
+    required this.detail,
+  });
+
+  final String title;
+  final IconData icon;
+  final String message;
+  final String detail;
+}
