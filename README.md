@@ -78,5 +78,4 @@ Cadastre somente dados de teste ate essas protecoes serem implementadas.
 O projeto tambem prepara um destino iOS, mas baixar codigo do GitHub nao instala
 um app em um iPhone. Compilar exige macOS e Xcode; instalar ou distribuir em
 aparelhos exige assinatura Apple. As opcoes de distribuicao serao definidas
-antes de publicar uma versao iOS
-.
+antes de publicar uma versao iOS.
