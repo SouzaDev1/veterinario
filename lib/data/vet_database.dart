@@ -13,11 +13,11 @@ class VetDatabase {
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
       },
-      onCreate: _createSchema,
+      onCreate: createSchema,
     );
   }
 
-  static Future<void> _createSchema(Database database, int _) async {
+  static Future<void> createSchema(Database database, int _) async {
     await database.execute('''
         CREATE TABLE veterinarian_profiles (
           id TEXT PRIMARY KEY NOT NULL,
