@@ -10,10 +10,13 @@ leiteiro. Este repositorio e publico; qualquer pessoa pode consultar o codigo.
   inseminacoes, diagnosticos, partos e atendimentos.
 - [x] Calculos de D0, D8 e D10 com intervalos configuraveis e estados das etapas.
 - [x] Testes automatizados iniciais para datas e estados do protocolo.
-- [ ] Cadastros utilizaveis de veterinario, fazendas e animais.
+- [x] Perfil local do veterinario e cadastro offline de fazendas.
+- [x] Cadastro, busca, edicao e arquivamento de animais, com brinco unico por fazenda.
+- [ ] Login individual e isolamento de contas.
 - [ ] Ciclo reprodutivo completo com agenda e notificacoes locais.
 - [ ] Saude, estoque, relatorios e assistente.
 - [ ] Sincronizacao e autenticacao online.
+- [ ] Releases estaveis do APK e atalho para buscar atualizacoes no GitHub.
 
 O assistente, a navegacao e o banco ainda sao uma base inicial: telas de
 cadastro, login, sincronizacao, notificacoes reais e as outras funcoes ainda
@@ -42,8 +45,8 @@ instalar a versao iOS em um aparelho.
 
 ## Baixar o APK Android de desenvolvimento
 
-Cada atualizacao enviada a branch principal executa testes e tenta gerar um APK
-de desenvolvimento no GitHub Actions. Quando o fluxo terminar:
+Cada atualizacao enviada a branch principal executa testes e gera um APK
+de desenvolvimento no GitHub Actions. Para testar a versao mais recente:
 
 1. Abra a aba **Actions** em
    [github.com/SouzaDev1/veterinario/actions](https://github.com/SouzaDev1/veterinario/actions).
@@ -53,9 +56,10 @@ de desenvolvimento no GitHub Actions. Quando o fluxo terminar:
    o telefone pedir.
 
 Esse APK e gratuito e serve para testes; nao e uma versao final de loja. O
-Android pode exibir um aviso de instalacao por ser um app baixado fora da Play
-Store. Ainda nao ha APK publicado enquanto os testes do primeiro envio nao
-passarem.
+artefato fica disponivel por 30 dias. O Android pode exibir um aviso de
+instalacao por ser um app baixado fora da Play Store. Releases permanentes,
+atualizacao no app e assinatura estavel ainda serao configurados; nao instale
+uma versao de teste com dados que nao possa perder.
 
 ## Validar localmente
 
