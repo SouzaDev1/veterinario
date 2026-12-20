@@ -4,14 +4,16 @@ import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
 import 'data/vet_database.dart';
+import 'features/agenda/agenda_screen.dart';
+import 'features/home/home_dashboard_screen.dart';
 import 'features/records/records_screen.dart';
+import 'features/reproduction/reproduction_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   if (kIsWeb) {
     databaseFactory = databaseFactoryFfiWeb;
   }
-
   runApp(VeterinarioApp(database: VetDatabase.open()));
 }
 
@@ -145,10 +147,18 @@ class _HomeShellState extends State<HomeShell> {
       ),
       body: SafeArea(
         child: switch (_selectedIndex) {
+          0 => HomeDashboardScreen(
+              database: widget.database,
+              onOpenAnimals: () => setState(() => _selectedIndex = 1),
+              onOpenReproduction: () => setState(() => _selectedIndex = 2),
+              onOpenAgenda: () => setState(() => _selectedIndex = 3),
+            ),
           1 => AnimalRecordsScreen(
               database: widget.database,
               onManageFarms: () => setState(() => _selectedIndex = 4),
             ),
+          2 => ReproductionScreen(database: widget.database),
+          3 => AgendaScreen(database: widget.database),
           4 => FarmManagementScreen(database: widget.database),
           _ => _PlaceholderPage(page: page),
         },
