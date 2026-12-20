@@ -366,7 +366,7 @@ class _ReproductionScreenState extends State<ReproductionScreen> {
         ],
       ),
     );
-    if (result == null) return;
+    if (result == null || !mounted) return;
     final examinedOn = await showDatePicker(
       context: context,
       initialDate: DateTime.now(),
