@@ -6,12 +6,12 @@ import 'package:http/http.dart' as http;
 class AppUpdateRepository {
   AppUpdateRepository({
     http.Client? client,
-    String currentBuildSha = const String.fromEnvironment(
+    String buildSha = const String.fromEnvironment(
       'VETPRO_BUILD_SHA',
       defaultValue: 'local',
     ),
   })  : _client = client ?? http.Client(),
-        _currentBuildSha = currentBuildSha;
+        _currentBuildSha = buildSha;
 
   final http.Client _client;
   final String _currentBuildSha;

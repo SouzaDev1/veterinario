@@ -23,13 +23,16 @@ class LocalAssistantRepository {
 
   Future<String> greeting() async {
     final profile = await _records.getVeterinarian();
+    final salutation = _timeGreeting();
     if (profile == null) {
-      return 'Sou o assistente local do VetPro. Consulte os dados '
-          'salvos neste aparelho; nada é enviado pela internet.';
+      return '$salutation! Sou a assistente local do VetPro. '
+          'Consulte animais, reprodução, agenda, saúde e estoque usando '
+          'somente os dados salvos neste aparelho. Em que posso ajudar?';
     }
-    return 'Olá, ${profile.salutation} ${profile.fullName}! Sou o assistente '
-        'local do VetPro. Consulto apenas dados salvos neste aparelho; '
-        'nada é enviado pela internet. Não sou um modelo generativo.';
+    return '$salutation, ${profile.salutation} ${profile.fullName}! '
+        'Sou a assistente local do VetPro. Posso consultar animais, '
+        'reprodução, agenda, saúde e estoque usando somente os dados '
+        'salvos neste aparelho. Em que posso ajudar?';
   }
 
   Future<String> answer(String question) async {
@@ -39,6 +42,13 @@ class LocalAssistantRepository {
     }
 
     final profile = await _records.getVeterinarian();
+    if (_isGreeting(normalized)) {
+      final name = profile == null
+          ? ''
+          : ', ${profile.salutation} ${profile.fullName}';
+      return '${_timeGreeting()}$name! Em que posso ajudar? Posso consultar '
+          'animais, reprodução, agenda, saúde e estoque.';
+    }
     if (profile == null) {
       return 'Ainda não há perfil cadastrado neste aparelho. '
           'Abra Mais e cadastre seu perfil para começar.';
@@ -893,6 +903,39 @@ class LocalAssistantRepository {
 
   bool _containsAny(String text, List<String> options) =>
       options.any(text.contains);
+
+  bool _isGreeting(String question) {
+    final clean = question
+        .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return const {
+      'oi',
+      'ola',
+      'bom dia',
+      'boa tarde',
+      'boa noite',
+      'e ai',
+      'tudo bem',
+      'oi tudo bem',
+      'ola tudo bem',
+      'bom dia tudo bem',
+      'boa tarde tudo bem',
+      'boa noite tudo bem',
+      'oi assistente',
+      'ola assistente',
+      'bom dia assistente',
+      'boa tarde assistente',
+      'boa noite assistente',
+    }.contains(clean);
+  }
+
+  String _timeGreeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Bom dia';
+    if (hour < 18) return 'Boa tarde';
+    return 'Boa noite';
+  }
 
   AnimalStatus? _requestedAnimalStatus(String question) {
     if (_containsAny(question, ['vazias', 'vazia', 'vazios', 'vazio'])) {

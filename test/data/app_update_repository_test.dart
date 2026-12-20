@@ -12,7 +12,7 @@ void main() {
     });
     final updates = AppUpdateRepository(
       client: client,
-      currentBuildSha: 'old-build',
+      buildSha: 'old-build',
     );
     addTearDown(updates.dispose);
 
@@ -22,7 +22,7 @@ void main() {
   test('does not show an update when the deployed build matches', () async {
     final updates = AppUpdateRepository(
       client: MockClient((_) async => http.Response('{"sha":"same"}', 200)),
-      currentBuildSha: 'same',
+      buildSha: 'same',
     );
     addTearDown(updates.dispose);
 
@@ -48,7 +48,7 @@ void main() {
       client: MockClient(
         (_) async => http.Response('{"version":"missing"}', 200),
       ),
-      currentBuildSha: 'old-build',
+      buildSha: 'old-build',
     );
     addTearDown(updates.dispose);
 

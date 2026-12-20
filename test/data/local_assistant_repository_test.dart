@@ -42,12 +42,29 @@ void main() {
 
   tearDown(() => database.close());
 
-  test('greets the veterinarian using the saved local profile', () async {
+  test('greets the veterinarian by time and offers relevant help', () async {
     final greeting = await assistant.greeting();
 
+    expect(
+      greeting,
+      matches(RegExp(r'^(Bom dia|Boa tarde|Boa noite),')),
+    );
     expect(greeting, contains('Dra. Ana Veterinária'));
-    expect(greeting, contains('Não sou um modelo generativo'));
+    expect(greeting, contains('Em que posso ajudar?'));
+    expect(greeting, contains('somente os dados salvos neste aparelho'));
   });
+
+  test(
+    'responds conversationally to greetings without matching "boi"',
+    () async {
+      final response = await assistant.answer('Oi!');
+      final animalQuestion = await assistant.answer('Quantos bois prenhes?');
+
+      expect(response, contains('Em que posso ajudar?'));
+      expect(response, contains('Dra. Ana Veterinária'));
+      expect(animalQuestion, isNot(contains('Em que posso ajudar?')));
+    },
+  );
 
   test('answers pregnancy questions from saved animals only', () async {
     await records.addAnimal(
