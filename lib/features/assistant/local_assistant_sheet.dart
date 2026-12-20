@@ -18,9 +18,7 @@ class _LocalAssistantSheetState extends State<LocalAssistantSheet> {
   final _scrollController = ScrollController();
   final _messages = <_AssistantMessage>[
     const _AssistantMessage(
-      text: 'Sou o assistente local do VetPro. Consulto apenas os dados '
-          'salvos neste aparelho; nada é enviado pela internet. '
-          'Não sou um modelo generativo.',
+      text: 'Olá! Estou preparando seus dados locais para ajudar.',
       fromUser: false,
     ),
   ];
@@ -168,21 +166,20 @@ class _LocalAssistantSheetState extends State<LocalAssistantSheet> {
                 ),
               ),
               const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    for (final suggestion in _suggestions)
-                      ActionChip(
-                        label: Text(suggestion),
-                        onPressed: _sending ? null : () => _send(suggestion),
-                      ),
-                  ],
+              SizedBox(
+                height: 44,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  itemCount: _suggestions.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final suggestion = _suggestions[index];
+                    return ActionChip(
+                      label: Text(suggestion),
+                      onPressed: _sending ? null : () => _send(suggestion),
+                    );
+                  },
                 ),
               ),
               Expanded(
@@ -223,7 +220,11 @@ class _LocalAssistantSheetState extends State<LocalAssistantSheet> {
                           onSubmitted: (_) => _send(),
                           decoration: const InputDecoration(
                             hintText: 'Pergunte sobre seus registros',
-                            border: OutlineInputBorder(),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(18),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -265,14 +266,21 @@ class _MessageBubble extends StatelessWidget {
           message.fromUser ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
-        child: Card(
-          color: message.fromUser
-              ? colorScheme.primaryContainer
-              : colorScheme.surfaceContainerHighest,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Text(message.text),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: message.fromUser
+                ? colorScheme.primaryContainer
+                : colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(18),
+              topRight: const Radius.circular(18),
+              bottomLeft: Radius.circular(message.fromUser ? 18 : 4),
+              bottomRight: Radius.circular(message.fromUser ? 4 : 18),
+            ),
           ),
+          child: Text(message.text),
         ),
       ),
     );
