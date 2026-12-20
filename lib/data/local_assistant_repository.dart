@@ -950,6 +950,11 @@ class LocalAssistantRepository {
       )
           .allMatches(question)
           .map((match) => match.group(0)!)
+          .where(
+            (tag) =>
+                !const {'d0', 'd8', 'd10'}.contains(tag) &&
+                !(tag == '8' && question.contains('dia 8')),
+          )
           .toSet();
 
   String _normalize(String value) {

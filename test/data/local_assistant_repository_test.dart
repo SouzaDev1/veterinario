@@ -94,9 +94,11 @@ void main() {
     );
 
     final response = await assistant.answer('D8 de amanhã');
+    final dayEightResponse = await assistant.answer('Etapa do dia 8 de amanhã');
 
     expect(response, contains('0460'));
     expect(response, contains('Fazenda Verde'));
+    expect(dayEightResponse, contains('0460'));
   });
 
   test('starts a protocol only after an exact confirmation', () async {
