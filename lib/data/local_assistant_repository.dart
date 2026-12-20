@@ -2,6 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../core/reproduction/protocol_schedule.dart';
 import 'agenda_repository.dart';
+import 'health_stock_repository.dart';
 import 'reproduction_repository.dart';
 import 'veterinary_repository.dart';
 
@@ -10,12 +11,14 @@ class LocalAssistantRepository {
       : _database = database,
         _records = VeterinaryRepository(database),
         _reproduction = ReproductionRepository(database),
-        _agenda = AgendaRepository(database);
+        _agenda = AgendaRepository(database),
+        _healthStock = HealthStockRepository(database);
 
   final Database _database;
   final VeterinaryRepository _records;
   final ReproductionRepository _reproduction;
   final AgendaRepository _agenda;
+  final HealthStockRepository _healthStock;
   _PendingProtocolStart? _pendingProtocolStart;
 
   Future<String> greeting() async {
@@ -67,20 +70,32 @@ class LocalAssistantRepository {
       return _answerHelp(normalized);
     }
     if (_containsAny(normalized, [
-      'remedio',
-      'medicamento',
       'dose',
       'sintoma',
       'doenca',
-      'tratamento',
+      'recomende',
+      'devo usar',
+      'o que usar',
     ])) {
       return 'Não faço diagnóstico nem recomendo remédios ou doses. Consulte '
-          'o veterinário responsável. Posso mostrar os registros existentes '
-          'quando saúde e tratamentos estiverem disponíveis no app. Não uso '
+          'o veterinário responsável. Posso consultar tratamentos já '
+          'registrados, mas isso não é uma recomendação clínica. Não uso '
           'internet para buscar recomendações.';
     }
+    if (_containsAny(normalized, ['estoque'])) {
+      return _answerStock(normalized);
+    }
     if (_containsAny(normalized, [
-      'estoque',
+      'tratamento',
+      'carencia',
+      'leite',
+      'carne',
+      'medicamento',
+      'remedio',
+    ])) {
+      return _answerTreatments(normalized);
+    }
+    if (_containsAny(normalized, [
       'saude',
       'notificac',
       'relatorio',
@@ -148,9 +163,10 @@ class LocalAssistantRepository {
 
     return 'Posso consultar dados que já estão salvos neste aparelho: '
         'ficha e situação dos animais, fazendas, D8, pendências, agenda, '
-        'protocolos e taxa geral de prenhez. Também posso iniciar um protocolo '
-        'após sua confirmação. Saúde, estoque, notificações e relatórios '
-        'ainda não estão disponíveis. Não uso internet nem invento informações.';
+        'protocolos, taxa de prenhez, estoque e tratamentos/carências. Também '
+        'posso iniciar um protocolo após sua confirmação. Notificações e '
+        'relatórios ainda não estão disponíveis. Não uso internet nem invento '
+        'informações.';
   }
 
   Future<String> _prepareProtocolStart(String normalized) async {
@@ -269,25 +285,110 @@ class LocalAssistantRepository {
           'com fazenda, data, horário e observações. Etapas reprodutivas e '
           'eventos previstos aparecem automaticamente.';
     }
+    if (_containsAny(question, ['estoque', 'tratamento', 'carencia'])) {
+      return 'Saúde e estoque estão em Mais > Saúde e estoque. Cadastre itens '
+          'por fazenda, registre entradas e saídas e informe produto, dose, via '
+          'e carências ao registrar um tratamento. A baixa vinculada ao estoque '
+          'é feita junto com o registro do tratamento.';
+    }
+    if (question.contains('saude')) {
+      return 'Em Mais > Saúde e estoque, cadastre produtos por fazenda e '
+          'registre tratamentos com dose, via e períodos de carência. Selecione '
+          'um item do estoque para dar baixa automaticamente no tratamento.';
+    }
     if (_containsAny(
       question,
-      [
-        'estoque',
-        'saude',
-        'tratamento',
-        'relatorio',
-        'exportar',
-        'notificac',
-        'pdf',
-        'csv',
-      ],
+      ['relatorio', 'exportar', 'notificac', 'pdf', 'csv'],
     )) {
-      return 'Essa função ainda não está disponível no site. Não consigo '
-          'consultar tratamentos, estoque, notificações ou gerar relatórios.';
+      return 'Notificações locais e relatórios PDF/CSV ainda não estão '
+          'disponíveis. Não vou afirmar que um arquivo foi gerado ou enviado.';
     }
     return 'Sou um assistente local de consultas e ações confirmadas. Posso '
-        'ajudar com animais, fazendas, reprodução e agenda usando apenas os '
-        'dados salvos neste aparelho; não dou diagnóstico clínico.';
+        'ajudar com animais, fazendas, reprodução, agenda, saúde e estoque '
+        'usando apenas os dados salvos neste aparelho; não dou diagnóstico '
+        'clínico.';
+  }
+
+  Future<String> _answerStock(String question) async {
+    var items = await _healthStock.getStock();
+    if (items.isEmpty) {
+      return 'Não há produtos cadastrados no estoque local.';
+    }
+    final asksLow = _containsAny(question, ['baixo', 'minimo', 'abaixo']);
+    if (asksLow) {
+      items = items.where((item) => item.isLow).toList();
+      if (items.isEmpty) {
+        return 'Nenhum produto está abaixo do mínimo cadastrado.';
+      }
+    }
+    final matches = items.where((item) {
+      final product = _normalize(item.productName);
+      final farm = _normalize(item.farmName);
+      return question.contains(product) || question.contains(farm);
+    }).toList();
+    if (matches.isNotEmpty) items = matches;
+
+    final title = asksLow ? 'Estoque abaixo do mínimo' : 'Estoque cadastrado';
+    final lines = items
+        .take(20)
+        .map(
+          (item) =>
+              '${item.productName} · ${item.farmName} · '
+              '${_formatQuantity(item.quantityOnHand)} ${item.unit} '
+              '(mínimo ${_formatQuantity(item.minimumQuantity)} ${item.unit})'
+              '${item.isLow ? ' · BAIXO' : ''}',
+        )
+        .join('\n');
+    return '$title (${items.length}):\n$lines'
+        '${items.length > 20 ? '\nMostrando os primeiros 20.' : ''}';
+  }
+
+  Future<String> _answerTreatments(String question) async {
+    var treatments = await _healthStock.getTreatments();
+    if (treatments.isEmpty) {
+      return 'Não há tratamentos registrados nos dados locais.';
+    }
+    final tags = _requestedEarTags(question);
+    if (tags.isNotEmpty) {
+      treatments = treatments
+          .where((treatment) => tags.contains(treatment.earTag.toLowerCase()))
+          .toList();
+    }
+    final milkOnly = question.contains('leite');
+    final meatOnly = question.contains('carne');
+    final asksWithdrawal = _containsAny(question, ['carencia', 'leite', 'carne']);
+    if (asksWithdrawal) {
+      final today = calendarDate(DateTime.now());
+      treatments = treatments.where((treatment) {
+        final milkWithheld = treatment.milkWithdrawalDays > 0 &&
+            calendarDate(treatment.milkReleaseOn).isAfter(today);
+        final meatWithheld = treatment.meatWithdrawalDays > 0 &&
+            calendarDate(treatment.meatReleaseOn).isAfter(today);
+        return (milkOnly && milkWithheld) ||
+            (meatOnly && meatWithheld) ||
+            (!milkOnly && !meatOnly && (milkWithheld || meatWithheld));
+      }).toList();
+      if (treatments.isEmpty) {
+        return 'Não há carência ativa correspondente nos registros locais.';
+      }
+    }
+    if (treatments.isEmpty) {
+      return 'Não encontrei tratamentos para o brinco informado.';
+    }
+    final title = asksWithdrawal ? 'Carências ativas' : 'Tratamentos registrados';
+    final lines = treatments
+        .take(10)
+        .map(
+          (treatment) =>
+              '${treatment.earTag} · ${treatment.farmName} · '
+              '${treatment.product} · ${treatment.dose} · ${treatment.route} · '
+              'aplicado ${_formatDate(treatment.treatedOn)} · '
+              'leite libera ${_formatDate(treatment.milkReleaseOn)} · '
+              'carne libera ${_formatDate(treatment.meatReleaseOn)}',
+        )
+        .join('\n');
+    return '$title (${treatments.length}):\n$lines'
+        '${treatments.length > 10 ? '\nMostrando os primeiros 10.' : ''}';
   }
 
   Future<String> _answerProtocolSettings() async {
@@ -727,6 +828,7 @@ class LocalAssistantRepository {
       ''',
       [animalId],
     );
+    final treatments = await _healthStock.getTreatments(animalId: animalId);
     final entries = <String>[
       for (final step in steps)
         if (step['code'] == 'D0')
@@ -755,6 +857,11 @@ class LocalAssistantRepository {
           'Parto em ${_formatDate(DateTime.parse(cycle['calved_on']! as String))} '
               '(previsto para ${_formatDate(DateTime.parse(cycle['expected_on']! as String))}).',
       ],
+      for (final treatment in treatments)
+        'Tratamento em ${_formatDate(treatment.treatedOn)}: '
+            '${treatment.product} · ${treatment.dose} · ${treatment.route} · '
+            'leite liberado a partir de ${_formatDate(treatment.milkReleaseOn)} · '
+            'carne liberada a partir de ${_formatDate(treatment.meatReleaseOn)}.',
     ];
     final header = '${animal['ear_tag']} · ${animal['breed']} · '
         '${animal['farm_name']} · lote ${animal['lot']} · '
@@ -883,3 +990,8 @@ String _formatDate(DateTime date) =>
 String _formatTime(DateTime date) =>
     '${date.hour.toString().padLeft(2, '0')}:'
     '${date.minute.toString().padLeft(2, '0')}';
+
+String _formatQuantity(double value) => value
+    .toStringAsFixed(2)
+    .replaceFirst(RegExp(r'0+$'), '')
+    .replaceFirst(RegExp(r'\.$'), '');

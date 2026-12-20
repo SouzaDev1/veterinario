@@ -33,6 +33,8 @@ class _LocalAssistantSheetState extends State<LocalAssistantSheet> {
     'Protocolos abertos',
     'Vacas vazias',
     'Taxa de prenhez',
+    'Estoque baixo',
+    'Carência ativa do leite',
     'Listar fazendas',
     'Ajuda',
   ];

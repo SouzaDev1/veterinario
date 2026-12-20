@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/veterinary_repository.dart';
+import '../health/health_stock_screen.dart';
 
 class AnimalRecordsScreen extends StatefulWidget {
   const AnimalRecordsScreen({
@@ -711,8 +712,27 @@ class _FarmManagementScreenState extends State<FarmManagementScreen> {
             leading: const Icon(Icons.cloud_off_outlined),
             title: const Text('Dados no aparelho'),
             subtitle: const Text(
-              'Fazendas e animais são salvos localmente e funcionam sem internet.',
+              'Fazendas, animais, tratamentos e estoque ficam neste aparelho.',
             ),
+          ),
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.medical_services_outlined),
+            title: const Text('Saúde e estoque'),
+            subtitle: const Text(
+              'Registre tratamentos, carências e movimentações de estoque.',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              await Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      HealthStockScreen(database: widget.database),
+                ),
+              );
+              if (mounted) await _load();
+            },
           ),
         ),
       ],

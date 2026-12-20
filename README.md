@@ -21,17 +21,22 @@ aparelho; nao exige login e nao sincroniza dados com a nuvem.
 - [x] Banco SQLite no navegador, persistido em IndexedDB para a versao web.
 - [x] Site publicado como PWA pelo GitHub Pages.
 - [x] Perfil e registros armazenados localmente, sem login ou nuvem.
+- [x] Cadastro de estoque por fazenda, entradas e saídas com validação para
+  impedir saldo negativo.
+- [x] Registro local de tratamentos, cálculo das datas de liberação do leite e
+  da carne e baixa transacional quando um item do estoque é usado.
+- [x] Painel inicial com alertas de estoque abaixo do mínimo e carências ativas.
+- [x] Assistente local para consultas de animais, reprodução, agenda, estoque,
+  tratamentos e carências; início de protocolo requer confirmação explícita.
 - [ ] Notificacoes locais para etapas e eventos previstos.
-- [ ] Saude, estoque e relatorios PDF/CSV.
-- [ ] Assistente local para consultas aos registros, sem envio de dados
-  (em implementacao).
+- [ ] Relatorios PDF/CSV.
 - [ ] Registro de alteracoes, exportacao e exclusao de dados.
 
-O assistente local em desenvolvimento usa consultas predefinidas sobre dados
-salvos; nao e um modelo generativo e nao substitui o julgamento clinico do
-veterinario. Como os dados ficam no armazenamento local do navegador, limpar os
-dados do site pode apaga-los. Ainda nao ha criptografia local, exportacao ou
-recuperacao de dados.
+O assistente usa consultas predefinidas sobre dados salvos; nao e um modelo
+generativo e nao substitui o julgamento clinico do veterinario. Ele nao envia
+dados pela internet e nao recomenda tratamentos. Como os dados ficam no
+armazenamento local do navegador, limpar os dados do site pode apaga-los. Ainda
+nao ha criptografia local, exportacao ou recuperacao de dados.
 
 ## Instalar pelo navegador
 

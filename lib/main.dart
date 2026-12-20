@@ -132,7 +132,7 @@ class _HomeShellState extends State<HomeShell> {
       title: 'Mais',
       icon: Icons.grid_view_rounded,
       message: 'Ferramentas do Veterinário',
-      detail: 'Configurações, saúde, estoque e relatórios serão adicionados por etapas.',
+      detail: 'Perfil, fazendas, saúde e estoque; relatórios seguem em desenvolvimento.',
     ),
   ];
 
@@ -153,6 +153,7 @@ class _HomeShellState extends State<HomeShell> {
               onOpenAnimals: () => setState(() => _selectedIndex = 1),
               onOpenReproduction: () => setState(() => _selectedIndex = 2),
               onOpenAgenda: () => setState(() => _selectedIndex = 3),
+              onOpenMore: () => setState(() => _selectedIndex = 4),
             ),
           1 => AnimalRecordsScreen(
               database: widget.database,

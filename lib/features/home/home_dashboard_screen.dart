@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../core/reproduction/protocol_schedule.dart';
 import '../../data/agenda_repository.dart';
+import '../../data/health_stock_repository.dart';
 import '../../data/reproduction_repository.dart';
 import '../../data/veterinary_repository.dart';
 
@@ -12,6 +13,7 @@ class HomeDashboardScreen extends StatefulWidget {
     required this.onOpenAnimals,
     required this.onOpenReproduction,
     required this.onOpenAgenda,
+    required this.onOpenMore,
     super.key,
   });
 
@@ -19,6 +21,7 @@ class HomeDashboardScreen extends StatefulWidget {
   final VoidCallback onOpenAnimals;
   final VoidCallback onOpenReproduction;
   final VoidCallback onOpenAgenda;
+  final VoidCallback onOpenMore;
 
   @override
   State<HomeDashboardScreen> createState() => _HomeDashboardScreenState();
@@ -28,11 +31,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
   late final VeterinaryRepository _records;
   late final ReproductionRepository _reproduction;
   late final AgendaRepository _agenda;
+  late final HealthStockRepository _healthStock;
   VeterinarianProfile? _profile;
   List<FarmRecord> _farms = [];
   List<AnimalRecord> _animals = [];
   List<ReproductionTask> _tasks = [];
   List<ManualAppointment> _appointments = [];
+  List<StockItemRecord> _lowStock = [];
+  List<TreatmentRecord> _treatments = [];
   Object? _loadError;
   bool _loading = true;
 
@@ -42,6 +48,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     _records = VeterinaryRepository(widget.database);
     _reproduction = ReproductionRepository(widget.database);
     _agenda = AgendaRepository(widget.database);
+    _healthStock = HealthStockRepository(widget.database);
     _load();
   }
 
@@ -58,6 +65,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         throughDate: DateTime.now().add(const Duration(days: 7)),
       );
       final appointments = await _agenda.getAppointments();
+      final lowStock = await _healthStock.getLowStockItems();
+      final treatments = await _healthStock.getTreatments();
       if (!mounted) return;
       setState(() {
         _profile = profile;
@@ -65,6 +74,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         _animals = animals;
         _tasks = tasks;
         _appointments = appointments;
+        _lowStock = lowStock;
+        _treatments = treatments;
         _loading = false;
       });
     } catch (error) {
@@ -107,6 +118,15 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               !calendarDate(appointment.scheduledAt).isAfter(today),
         )
         .toList();
+    final activeAnimalIds = _animals.map((animal) => animal.id).toSet();
+    final activeWithdrawals = _treatments.where((treatment) {
+      final milkWithheld = treatment.milkWithdrawalDays > 0 &&
+          calendarDate(treatment.milkReleaseOn).isAfter(today);
+      final meatWithheld = treatment.meatWithdrawalDays > 0 &&
+          calendarDate(treatment.meatReleaseOn).isAfter(today);
+      return activeAnimalIds.contains(treatment.animalId) &&
+          (milkWithheld || meatWithheld);
+    }).toList();
     final name = _profile?.fullName.trim();
     return RefreshIndicator(
       onRefresh: _load,
@@ -163,7 +183,10 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               ),
             ],
           ),
-          if (urgentTasks.isEmpty && urgentAppointments.isEmpty)
+          if (urgentTasks.isEmpty &&
+              urgentAppointments.isEmpty &&
+              _lowStock.isEmpty &&
+              activeWithdrawals.isEmpty)
             const Card(
               child: ListTile(
                 leading: Icon(Icons.check_circle_outline),
@@ -203,6 +226,36 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
                     '${task.farmName} · ${_formatDate(task.dueDate)}',
                   ),
                   onTap: widget.onOpenReproduction,
+                ),
+              ),
+            for (final item in _lowStock.take(5))
+              Card(
+                child: ListTile(
+                  leading: Icon(
+                    Icons.warning_amber_rounded,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  title: Text('Estoque baixo · ${item.productName}'),
+                  subtitle: Text(
+                    '${item.farmName} · ${_formatQuantity(item.quantityOnHand)} '
+                    '${item.unit} · mínimo ${_formatQuantity(item.minimumQuantity)}',
+                  ),
+                  onTap: widget.onOpenMore,
+                ),
+              ),
+            for (final treatment in activeWithdrawals.take(5))
+              Card(
+                child: ListTile(
+                  leading: Icon(
+                    Icons.warning_amber_rounded,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  title: Text('Carência · ${treatment.earTag}'),
+                  subtitle: Text(
+                    '${treatment.product} · ${treatment.farmName} · '
+                    '${_withdrawalSummary(treatment, today)}',
+                  ),
+                  onTap: widget.onOpenMore,
                 ),
               ),
           ],
@@ -264,3 +317,20 @@ String _formatDate(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}/'
     '${date.month.toString().padLeft(2, '0')}/'
     '${date.year}';
+
+String _formatQuantity(double value) => value
+    .toStringAsFixed(2)
+    .replaceFirst(RegExp(r'0+$'), '')
+    .replaceFirst(RegExp(r'\.$'), '');
+
+String _withdrawalSummary(TreatmentRecord treatment, DateTime today) {
+  final activeWithdrawals = <String>[
+    if (treatment.milkWithdrawalDays > 0 &&
+        calendarDate(treatment.milkReleaseOn).isAfter(today))
+      'Leite liberado a partir de ${_formatDate(treatment.milkReleaseOn)}',
+    if (treatment.meatWithdrawalDays > 0 &&
+        calendarDate(treatment.meatReleaseOn).isAfter(today))
+      'Carne liberada a partir de ${_formatDate(treatment.meatReleaseOn)}',
+  ];
+  return activeWithdrawals.join(' · ');
+}

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:veterinario/data/health_stock_repository.dart';
 import 'package:veterinario/data/local_assistant_repository.dart';
 import 'package:veterinario/data/reproduction_repository.dart';
 import 'package:veterinario/data/vet_database.dart';
@@ -9,6 +10,7 @@ void main() {
   late Database database;
   late VeterinaryRepository records;
   late ReproductionRepository reproduction;
+  late HealthStockRepository healthStock;
   late LocalAssistantRepository assistant;
   late String farmId;
 
@@ -27,6 +29,7 @@ void main() {
     );
     records = VeterinaryRepository(database);
     reproduction = ReproductionRepository(database);
+    healthStock = HealthStockRepository(database);
     assistant = LocalAssistantRepository(database);
     await records.saveVeterinarian(
       salutation: 'Dra.',
@@ -177,11 +180,21 @@ void main() {
       code: 'D0',
       completedOn: startDate,
     );
+    await healthStock.addTreatment(
+      animalId: animalId,
+      product: 'Produto A',
+      dose: '2 ml',
+      route: 'Intramuscular',
+      milkWithdrawalDays: 2,
+      meatWithdrawalDays: 0,
+      treatedOn: DateTime(2026, 12, 2),
+    );
 
     final history = await assistant.answer('Histórico da vaca 0460');
 
     expect(history, contains('D0'));
     expect(history, contains('concluído em 01/12/2026'));
+    expect(history, contains('Tratamento em 02/12/2026: Produto A'));
     expect(history, contains('histórico de edições'));
   });
 
@@ -236,7 +249,48 @@ void main() {
     final stockHelp = await assistant.answer('Tem estoque?');
 
     expect(farmHelp, contains('Cadastrar fazenda'));
-    expect(stockHelp, contains('ainda não está disponível'));
+    expect(stockHelp, contains('Não há produtos cadastrados'));
+  });
+
+  test('answers stock and active milk-withdrawal questions from local records',
+      () async {
+    await records.addAnimal(
+      farmId: farmId,
+      earTag: '0460',
+      breed: 'Holandesa',
+      lot: 'A',
+      status: AnimalStatus.lactating,
+    );
+    final animalId = (await records.getAnimals()).single.id;
+    await healthStock.addStockItem(
+      farmId: farmId,
+      productName: 'Produto A',
+      category: 'Medicamento',
+      unit: 'ml',
+      quantityOnHand: 5,
+      minimumQuantity: 6,
+    );
+    final stockItemId = (await healthStock.getStock()).single.id;
+    await healthStock.addTreatment(
+      animalId: animalId,
+      product: 'Produto A',
+      dose: '2 ml',
+      route: 'Intramuscular',
+      stockItemId: stockItemId,
+      quantityUsed: 1,
+      milkWithdrawalDays: 2,
+      meatWithdrawalDays: 0,
+      treatedOn: DateTime.now(),
+    );
+
+    final stock = await assistant.answer('Quais produtos estão com estoque baixo?');
+    final withdrawal = await assistant.answer('Carência do leite da vaca 0460');
+
+    expect(stock, contains('Produto A'));
+    expect(stock, contains('BAIXO'));
+    expect(withdrawal, contains('Carências ativas'));
+    expect(withdrawal, contains('0460'));
+    expect(withdrawal, contains('Produto A'));
   });
 
   test('does not make up results for unsupported questions', () async {
