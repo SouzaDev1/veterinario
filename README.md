@@ -25,6 +25,8 @@ aparelho; nao exige login e nao sincroniza dados com a nuvem.
   impedir saldo negativo.
 - [x] Registro local de tratamentos, cálculo das datas de liberação do leite e
   da carne e baixa transacional quando um item do estoque é usado.
+- [x] Baixa transacional de estoque ao registrar etapas reprodutivas e
+  inseminações, com seleção do item e quantidade usados.
 - [x] Painel inicial com alertas de estoque abaixo do mínimo e carências ativas.
 - [x] Assistente local para consultas de animais, reprodução, agenda, estoque,
   tratamentos e carências, com saudações por horário; início de protocolo
@@ -32,7 +34,8 @@ aparelho; nao exige login e nao sincroniza dados com a nuvem.
 - [x] Botão de atualização da PWA aparece somente quando o build publicado é
   diferente da versão aberta e some após recarregar a versão nova.
 - [ ] Notificacoes locais para etapas e eventos previstos.
-- [ ] Relatorios PDF/CSV.
+- [x] Relatorios de atendimentos, prenhez (geral, por lote, touro/sêmen e mês),
+  protocolos e ficha do animal, exportados como PDF e CSV.
 - [ ] Registro de alteracoes, exportacao e exclusao de dados.
 
 O assistente usa consultas predefinidas sobre dados salvos; nao e um modelo

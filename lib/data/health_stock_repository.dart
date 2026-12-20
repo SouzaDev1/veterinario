@@ -266,7 +266,7 @@ class HealthStockRepository {
       if (stockItemId != null) {
         final stockRows = await transaction.query(
           'stock_items',
-          columns: ['product_name', 'quantity_on_hand'],
+          columns: ['product_name'],
           where: 'id = ? AND farm_id = ?',
           whereArgs: [stockItemId, animalRows.single['farm_id']],
           limit: 1,
@@ -280,17 +280,6 @@ class HealthStockRepository {
             'O produto do tratamento deve corresponder ao item do estoque.',
           );
         }
-        final current =
-            (stockRows.single['quantity_on_hand']! as num).toDouble();
-        if (current < quantityUsed!) {
-          throw StateError('Estoque insuficiente para registrar o tratamento.');
-        }
-        await transaction.update(
-          'stock_items',
-          {'quantity_on_hand': current - quantityUsed},
-          where: 'id = ?',
-          whereArgs: [stockItemId],
-        );
       }
 
       await transaction.insert('treatments', {
@@ -310,14 +299,14 @@ class HealthStockRepository {
         'created_at': DateTime.now().toUtc().toIso8601String(),
       });
       if (stockItemId != null) {
-        await transaction.insert('stock_movements', {
-          'id': newRecordId(),
-          'stock_item_id': stockItemId,
-          'quantity_delta': -quantityUsed!,
-          'reason': 'Tratamento $cleanProduct',
-          'treatment_id': treatmentId,
-          'created_at': DateTime.now().toUtc().toIso8601String(),
-        });
+        await consumeStockItem(
+          executor: transaction,
+          farmId: animalRows.single['farm_id']! as String,
+          stockItemId: stockItemId,
+          quantity: quantityUsed!,
+          reason: 'Tratamento $cleanProduct',
+          treatmentId: treatmentId,
+        );
       }
     });
     return treatmentId;
@@ -371,6 +360,62 @@ class HealthStockRepository {
     );
     if (farms.isEmpty) throw StateError('Fazenda não encontrada neste cadastro.');
   }
+}
+
+Future<void> consumeStockItem({
+  required DatabaseExecutor executor,
+  required String farmId,
+  required String stockItemId,
+  required double quantity,
+  required String reason,
+  String? treatmentId,
+  String? protocolStepId,
+  String? inseminationId,
+}) async {
+  _validateQuantity(quantity, 'quantity');
+  final cleanReason = reason.trim();
+  if (quantity == 0 || cleanReason.isEmpty) {
+    throw ArgumentError('Informe uma quantidade e o motivo da baixa.');
+  }
+  if (protocolStepId != null && inseminationId != null) {
+    throw ArgumentError('Vincule a baixa a uma única etapa reprodutiva.');
+  }
+
+  final rows = await executor.rawQuery(
+    '''
+    SELECT s.quantity_on_hand
+    FROM stock_items s
+    JOIN farms f ON f.id = s.farm_id
+    WHERE s.id = ? AND s.farm_id = ? AND f.archived_at IS NULL
+    ''',
+    [stockItemId, farmId],
+  );
+  if (rows.isEmpty) {
+    throw StateError('O produto não pertence ao estoque da fazenda.');
+  }
+  final current = (rows.single['quantity_on_hand']! as num).toDouble();
+  if (current < quantity) {
+    throw StateError('Estoque insuficiente para registrar o consumo.');
+  }
+  final updated = await executor.update(
+    'stock_items',
+    {'quantity_on_hand': current - quantity},
+    where: 'id = ? AND quantity_on_hand >= ?',
+    whereArgs: [stockItemId, quantity],
+  );
+  if (updated != 1) {
+    throw StateError('O estoque mudou; atualize os dados e tente novamente.');
+  }
+  await executor.insert('stock_movements', {
+    'id': newRecordId(),
+    'stock_item_id': stockItemId,
+    'quantity_delta': -quantity,
+    'reason': cleanReason,
+    'treatment_id': treatmentId,
+    'protocol_step_id': protocolStepId,
+    'insemination_id': inseminationId,
+    'created_at': DateTime.now().toUtc().toIso8601String(),
+  });
 }
 
 void _validateQuantity(double quantity, String name) {

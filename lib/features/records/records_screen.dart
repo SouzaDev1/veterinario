@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../data/veterinary_repository.dart';
 import '../health/health_stock_screen.dart';
+import '../reports/reports_screen.dart';
 
 class AnimalRecordsScreen extends StatefulWidget {
   const AnimalRecordsScreen({
@@ -732,6 +733,23 @@ class _FarmManagementScreenState extends State<FarmManagementScreen> {
                 ),
               );
               if (mounted) await _load();
+            },
+          ),
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.assessment_outlined),
+            title: const Text('Relatórios'),
+            subtitle: const Text(
+              'Gere e compartilhe relatórios em PDF ou exporte dados em CSV.',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              await Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => ReportsScreen(database: widget.database),
+                ),
+              );
             },
           ),
         ),

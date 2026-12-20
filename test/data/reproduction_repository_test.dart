@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:veterinario/data/health_stock_repository.dart';
 import 'package:veterinario/data/reproduction_repository.dart';
 import 'package:veterinario/data/vet_database.dart';
 import 'package:veterinario/data/veterinary_repository.dart';
@@ -8,6 +9,8 @@ void main() {
   late Database database;
   late VeterinaryRepository animals;
   late ReproductionRepository reproduction;
+  late HealthStockRepository healthStock;
+  late String farmId;
   late String animalId;
 
   setUpAll(sqfliteFfiInit);
@@ -25,13 +28,14 @@ void main() {
     );
     animals = VeterinaryRepository(database);
     reproduction = ReproductionRepository(database);
+    healthStock = HealthStockRepository(database);
     await animals.saveVeterinarian(
       salutation: 'Dr.',
       fullName: 'Carlos',
       phone: '11999990000',
     );
     await animals.addFarm(name: 'Fazenda Um', clientName: 'Cliente');
-    final farmId = (await animals.getFarms()).single.id;
+    farmId = (await animals.getFarms()).single.id;
     await animals.addAnimal(
       farmId: farmId,
       earTag: '0046',
@@ -174,5 +178,127 @@ void main() {
       ),
       throwsA(isA<StateError>()),
     );
+  });
+
+  test('deducts selected stock atomically for steps and insemination', () async {
+    await healthStock.addStockItem(
+      farmId: farmId,
+      productName: 'Insumo A',
+      category: 'Hormonal',
+      unit: 'dose',
+      quantityOnHand: 10,
+      minimumQuantity: 2,
+    );
+    final stockItemId = (await healthStock.getStock()).single.id;
+    final protocolId = await reproduction.startProtocol(
+      animalId: animalId,
+      startDate: DateTime(2026, 11, 1),
+    );
+    final steps = await reproduction.getSteps(protocolId);
+
+    await reproduction.completeStep(
+      protocolId: protocolId,
+      code: 'D0',
+      completedOn: DateTime(2026, 11, 1),
+      stockItemId: stockItemId,
+      quantityUsed: 1.5,
+    );
+    expect((await healthStock.getStock()).single.quantityOnHand, 8.5);
+    await expectLater(
+      reproduction.completeStep(
+        protocolId: protocolId,
+        code: 'D0',
+        completedOn: DateTime(2026, 11, 1),
+        stockItemId: stockItemId,
+        quantityUsed: 1.5,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect((await healthStock.getStock()).single.quantityOnHand, 8.5);
+
+    await reproduction.completeStep(
+      protocolId: protocolId,
+      code: 'D8',
+      completedOn: DateTime(2026, 11, 9),
+    );
+    await reproduction.recordInsemination(
+      protocolId: protocolId,
+      occurredOn: DateTime(2026, 11, 11),
+      bullOrSemen: 'Touro Alfa',
+      semenBatch: 'Lote 12',
+      inseminator: 'Marcos',
+      stockItemId: stockItemId,
+      quantityUsed: 2,
+    );
+
+    expect((await healthStock.getStock()).single.quantityOnHand, 6.5);
+    final movements = await database.query('stock_movements');
+    expect(
+      movements.singleWhere((row) => row['protocol_step_id'] != null)
+          ['protocol_step_id'],
+      steps.firstWhere((step) => step.code == 'D0').id,
+    );
+    expect(
+      movements.singleWhere((row) => row['insemination_id'] != null)
+          ['quantity_delta'],
+      -2,
+    );
+  });
+
+  test('rolls back the reproductive event when stock is insufficient', () async {
+    await healthStock.addStockItem(
+      farmId: farmId,
+      productName: 'Insumo A',
+      category: 'Hormonal',
+      unit: 'dose',
+      quantityOnHand: 1,
+      minimumQuantity: 0,
+    );
+    final stockItemId = (await healthStock.getStock()).single.id;
+    final protocolId = await reproduction.startProtocol(
+      animalId: animalId,
+      startDate: DateTime(2026, 11, 1),
+    );
+
+    await expectLater(
+      reproduction.completeStep(
+        protocolId: protocolId,
+        code: 'D0',
+        completedOn: DateTime(2026, 11, 1),
+        stockItemId: stockItemId,
+        quantityUsed: 2,
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect((await reproduction.getSteps(protocolId)).first.completedOn, isNull);
+    expect((await healthStock.getStock()).single.quantityOnHand, 1);
+    expect(await database.query('stock_movements'), hasLength(1));
+
+    await reproduction.completeStep(
+      protocolId: protocolId,
+      code: 'D0',
+      completedOn: DateTime(2026, 11, 1),
+    );
+    await reproduction.completeStep(
+      protocolId: protocolId,
+      code: 'D8',
+      completedOn: DateTime(2026, 11, 9),
+    );
+    await expectLater(
+      reproduction.recordInsemination(
+        protocolId: protocolId,
+        occurredOn: DateTime(2026, 11, 11),
+        bullOrSemen: 'Touro Alfa',
+        semenBatch: 'Lote 12',
+        inseminator: 'Marcos',
+        stockItemId: stockItemId,
+        quantityUsed: 2,
+      ),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(await database.query('inseminations'), isEmpty);
+    expect((await reproduction.getProtocols()).single.state, 'active');
+    expect((await healthStock.getStock()).single.quantityOnHand, 1);
   });
 }
