@@ -1,6 +1,6 @@
-import 'dart:math';
-
 import 'package:sqflite/sqflite.dart';
+
+import '../core/ids.dart';
 
 enum AnimalStatus {
   empty('empty', 'Vazia'),
@@ -136,7 +136,7 @@ class VeterinaryRepository {
     };
     if (current == null) {
       await _database.insert('veterinarian_profiles', {
-        'id': _newId(),
+        'id': newRecordId(),
         ...values,
         'created_at': DateTime.now().toUtc().toIso8601String(),
       });
@@ -179,7 +179,7 @@ class VeterinaryRepository {
     }
 
     await _database.insert('farms', {
-      'id': _newId(),
+      'id': newRecordId(),
       'veterinarian_id': profile.id,
       'name': cleanName,
       'client_name': cleanClientName,
@@ -269,7 +269,7 @@ class VeterinaryRepository {
       }
 
       await transaction.insert('animals', {
-        'id': _newId(),
+        'id': newRecordId(),
         'farm_id': farmId,
         'ear_tag': cleanEarTag,
         'breed': cleanBreed,
@@ -342,13 +342,3 @@ String _calendarDate(DateTime date) =>
 
 String _escapeLike(String value) =>
     value.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_');
-
-String _newId() {
-  final random = Random.secure();
-  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  final hex = bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
-  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
-      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
-}
