@@ -2,6 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../core/ids.dart';
 import '../core/reproduction/protocol_schedule.dart';
+import 'health_stock_repository.dart';
 import 'veterinary_repository.dart';
 
 class ReproductionSettings {
@@ -34,6 +35,7 @@ class ReproductionProtocol {
   const ReproductionProtocol({
     required this.id,
     required this.animalId,
+    required this.farmId,
     required this.earTag,
     required this.farmName,
     required this.startDate,
@@ -42,6 +44,7 @@ class ReproductionProtocol {
 
   final String id;
   final String animalId;
+  final String farmId;
   final String earTag;
   final String farmName;
   final DateTime startDate;
@@ -51,6 +54,7 @@ class ReproductionProtocol {
       ReproductionProtocol(
         id: row['id']! as String,
         animalId: row['animal_id']! as String,
+        farmId: row['farm_id']! as String,
         earTag: row['ear_tag']! as String,
         farmName: row['farm_name']! as String,
         startDate: _parseDate(row['start_date']! as String),
@@ -271,7 +275,7 @@ class ReproductionRepository {
     if (profile == null) return [];
     final rows = await _database.rawQuery(
       '''
-      SELECT p.id, p.animal_id, a.ear_tag, f.name AS farm_name,
+      SELECT p.id, p.animal_id, a.farm_id, a.ear_tag, f.name AS farm_name,
              p.start_date, p.state
       FROM protocols p
       JOIN animals a ON a.id = p.animal_id
@@ -300,16 +304,24 @@ class ReproductionRepository {
     required String protocolId,
     required String code,
     required DateTime completedOn,
+    String? stockItemId,
+    double? quantityUsed,
   }) async {
     if (code != 'D0' && code != 'D8') {
       throw ArgumentError('D10 é concluído ao registrar a inseminação.');
     }
+    _validateOptionalStockUse(stockItemId, quantityUsed);
     await _database.transaction((transaction) async {
-      final protocol = await transaction.query(
-        'protocols',
-        where: 'id = ? AND state = ?',
-        whereArgs: [protocolId, 'active'],
-        limit: 1,
+      final protocol = await transaction.rawQuery(
+        '''
+        SELECT p.animal_id, a.farm_id
+        FROM protocols p
+        JOIN animals a ON a.id = p.animal_id
+        JOIN farms f ON f.id = a.farm_id
+        WHERE p.id = ? AND p.state = ? AND a.archived_at IS NULL
+          AND f.archived_at IS NULL
+        ''',
+        [protocolId, 'active'],
       );
       if (protocol.isEmpty) {
         throw StateError('Protocolo não está ativo.');
@@ -339,6 +351,16 @@ class ReproductionRepository {
         where: 'id = ?',
         whereArgs: [step['id']],
       );
+      if (stockItemId != null) {
+        await consumeStockItem(
+          executor: transaction,
+          farmId: protocol.single['farm_id']! as String,
+          stockItemId: stockItemId,
+          quantity: quantityUsed!,
+          reason: 'Consumo etapa $code',
+          protocolStepId: step['id']! as String,
+        );
+      }
     });
   }
 
@@ -348,6 +370,8 @@ class ReproductionRepository {
     required String bullOrSemen,
     required String semenBatch,
     required String inseminator,
+    String? stockItemId,
+    double? quantityUsed,
   }) async {
     final bull = bullOrSemen.trim();
     final batch = semenBatch.trim();
@@ -355,11 +379,14 @@ class ReproductionRepository {
     if (bull.isEmpty || batch.isEmpty || person.isEmpty) {
       throw ArgumentError('Informe sêmen/touro, partida e inseminador.');
     }
+    _validateOptionalStockUse(stockItemId, quantityUsed);
     await _database.transaction((transaction) async {
       final rows = await transaction.rawQuery(
         '''
-        SELECT p.animal_id, p.config_id, p.state, c.diagnosis_after_insemination_days
+        SELECT p.animal_id, a.farm_id, p.config_id, p.state,
+               c.diagnosis_after_insemination_days
         FROM protocols p
+        JOIN animals a ON a.id = p.animal_id
         JOIN protocol_configs c ON c.id = p.config_id
         WHERE p.id = ?
         ''',
@@ -399,6 +426,16 @@ class ReproductionRepository {
         'insemination_id': inseminationId,
         'due_date': _formatDate(diagnosisDate),
       });
+      if (stockItemId != null) {
+        await consumeStockItem(
+          executor: transaction,
+          farmId: rows.first['farm_id']! as String,
+          stockItemId: stockItemId,
+          quantity: quantityUsed!,
+          reason: 'Inseminação $bull · partida $batch',
+          inseminationId: inseminationId,
+        );
+      }
       await transaction.update(
         'protocol_steps',
         {'completed_at': _formatDate(occurredOn)},
@@ -655,4 +692,16 @@ String _formatDate(DateTime date) {
   return '${value.year.toString().padLeft(4, '0')}-'
       '${value.month.toString().padLeft(2, '0')}-'
       '${value.day.toString().padLeft(2, '0')}';
+}
+
+void _validateOptionalStockUse(String? stockItemId, double? quantityUsed) {
+  if (stockItemId == null) {
+    if (quantityUsed != null) {
+      throw ArgumentError('Selecione um produto antes de informar a baixa.');
+    }
+    return;
+  }
+  if (quantityUsed == null || !quantityUsed.isFinite || quantityUsed <= 0) {
+    throw ArgumentError('Informe uma quantidade válida para a baixa.');
+  }
 }

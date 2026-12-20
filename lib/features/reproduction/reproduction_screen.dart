@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../core/reproduction/protocol_schedule.dart';
+import '../../data/health_stock_repository.dart';
 import '../../data/reproduction_repository.dart';
 import '../../data/veterinary_repository.dart';
 
@@ -228,18 +229,119 @@ class _ReproductionScreenState extends State<ReproductionScreen> {
       await _recordInsemination(protocol);
       return;
     }
-    final selectedDate = await showDatePicker(
+    List<StockItemRecord> stockItems;
+    try {
+      stockItems = await HealthStockRepository(widget.database).getStock(
+        farmId: protocol.farmId,
+      );
+    } catch (error) {
+      _showMessage('Não foi possível carregar o estoque: $error');
+      return;
+    }
+
+    final quantity = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    var selectedDate = DateTime.now();
+    String? stockItemId;
+    final saved = await showDialog<bool>(
       context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime(1950),
-      lastDate: DateTime.now(),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('Concluir ${step.code} · ${protocol.earTag}'),
+          content: SizedBox(
+            width: 440,
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () async {
+                        final selected = await showDatePicker(
+                          context: dialogContext,
+                          initialDate: selectedDate,
+                          firstDate: DateTime(1950),
+                          lastDate: DateTime.now(),
+                        );
+                        if (selected != null) {
+                          setDialogState(() => selectedDate = selected);
+                        }
+                      },
+                      icon: const Icon(Icons.calendar_today),
+                      label: Text('Data: ${_formatDate(selectedDate)}'),
+                    ),
+                    DropdownButtonFormField<String?>(
+                      initialValue: stockItemId,
+                      decoration: const InputDecoration(
+                        labelText: 'Insumo usado no estoque (opcional)',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Sem baixa automática'),
+                        ),
+                        for (final item in stockItems)
+                          DropdownMenuItem<String?>(
+                            value: item.id,
+                            child: Text(
+                              '${item.productName} · '
+                              '${_formatQuantity(item.quantityOnHand)} ${item.unit}',
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        setDialogState(() {
+                          stockItemId = value;
+                          quantity.clear();
+                        });
+                      },
+                    ),
+                    if (stockItemId != null)
+                      TextFormField(
+                        controller: quantity,
+                        decoration: InputDecoration(
+                          labelText:
+                              'Quantidade (${_selectedStockUnit(stockItems, stockItemId)})',
+                        ),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        validator: _positiveNumberValidator,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) {
+                  Navigator.pop(dialogContext, true);
+                }
+              },
+              child: const Text('Concluir etapa'),
+            ),
+          ],
+        ),
+      ),
     );
-    if (selectedDate == null) return;
+    final usedQuantity =
+        stockItemId == null ? null : _parseNumber(quantity.text);
+    quantity.dispose();
+    if (saved != true) return;
     try {
       await _repository.completeStep(
         protocolId: protocol.id,
         code: step.code,
         completedOn: selectedDate,
+        stockItemId: stockItemId,
+        quantityUsed: usedQuantity,
       );
       await _load();
     } catch (error) {
@@ -251,8 +353,23 @@ class _ReproductionScreenState extends State<ReproductionScreen> {
     final bull = TextEditingController();
     final batch = TextEditingController();
     final inseminator = TextEditingController();
+    final quantity = TextEditingController();
     final formKey = GlobalKey<FormState>();
     var occurredOn = DateTime.now();
+    String? stockItemId;
+    List<StockItemRecord> stockItems;
+    try {
+      stockItems = await HealthStockRepository(widget.database).getStock(
+        farmId: protocol.farmId,
+      );
+    } catch (error) {
+      _showMessage('Não foi possível carregar o estoque: $error');
+      bull.dispose();
+      batch.dispose();
+      inseminator.dispose();
+      quantity.dispose();
+      return;
+    }
     final recorded = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -262,44 +379,84 @@ class _ReproductionScreenState extends State<ReproductionScreen> {
             width: 420,
             child: Form(
               key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: bull,
-                    decoration: const InputDecoration(
-                      labelText: 'Touro ou sêmen',
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: bull,
+                      decoration: const InputDecoration(
+                        labelText: 'Touro ou sêmen',
+                      ),
+                      validator: _requiredValidator,
                     ),
-                    validator: _requiredValidator,
-                  ),
-                  TextFormField(
-                    controller: batch,
-                    decoration: const InputDecoration(labelText: 'Partida'),
-                    validator: _requiredValidator,
-                  ),
-                  TextFormField(
-                    controller: inseminator,
-                    decoration: const InputDecoration(
-                      labelText: 'Inseminador',
+                    TextFormField(
+                      controller: batch,
+                      decoration: const InputDecoration(labelText: 'Partida'),
+                      validator: _requiredValidator,
                     ),
-                    validator: _requiredValidator,
-                  ),
-                  TextButton.icon(
-                    onPressed: () async {
-                      final selected = await showDatePicker(
-                        context: dialogContext,
-                        initialDate: occurredOn,
-                        firstDate: DateTime(1950),
-                        lastDate: DateTime.now(),
-                      );
-                      if (selected != null) {
-                        setDialogState(() => occurredOn = selected);
-                      }
-                    },
-                    icon: const Icon(Icons.calendar_today),
-                    label: Text('Data da IA: ${_formatDate(occurredOn)}'),
-                  ),
-                ],
+                    TextFormField(
+                      controller: inseminator,
+                      decoration: const InputDecoration(
+                        labelText: 'Inseminador',
+                      ),
+                      validator: _requiredValidator,
+                    ),
+                    TextButton.icon(
+                      onPressed: () async {
+                        final selected = await showDatePicker(
+                          context: dialogContext,
+                          initialDate: occurredOn,
+                          firstDate: DateTime(1950),
+                          lastDate: DateTime.now(),
+                        );
+                        if (selected != null) {
+                          setDialogState(() => occurredOn = selected);
+                        }
+                      },
+                      icon: const Icon(Icons.calendar_today),
+                      label: Text('Data da IA: ${_formatDate(occurredOn)}'),
+                    ),
+                    DropdownButtonFormField<String?>(
+                      initialValue: stockItemId,
+                      decoration: const InputDecoration(
+                        labelText: 'Sêmen/insumo no estoque (opcional)',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Sem baixa automática'),
+                        ),
+                        for (final item in stockItems)
+                          DropdownMenuItem<String?>(
+                            value: item.id,
+                            child: Text(
+                              '${item.productName} · '
+                              '${_formatQuantity(item.quantityOnHand)} ${item.unit}',
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        setDialogState(() {
+                          stockItemId = value;
+                          quantity.clear();
+                        });
+                      },
+                    ),
+                    if (stockItemId != null)
+                      TextFormField(
+                        controller: quantity,
+                        decoration: InputDecoration(
+                          labelText:
+                              'Quantidade (${_selectedStockUnit(stockItems, stockItemId)})',
+                        ),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        validator: _positiveNumberValidator,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -318,6 +475,9 @@ class _ReproductionScreenState extends State<ReproductionScreen> {
                     bullOrSemen: bull.text,
                     semenBatch: batch.text,
                     inseminator: inseminator.text,
+                    stockItemId: stockItemId,
+                    quantityUsed:
+                        stockItemId == null ? null : _parseNumber(quantity.text),
                   );
                   if (dialogContext.mounted) {
                     Navigator.pop(dialogContext, true);
@@ -339,6 +499,7 @@ class _ReproductionScreenState extends State<ReproductionScreen> {
     bull.dispose();
     batch.dispose();
     inseminator.dispose();
+    quantity.dispose();
     if (recorded == true) await _load();
   }
 
@@ -697,6 +858,27 @@ class _ReproductionScreenState extends State<ReproductionScreen> {
 
 String? _requiredValidator(String? value) =>
     value == null || value.trim().isEmpty ? 'Campo obrigatório' : null;
+
+double? _parseNumber(String value) =>
+    double.tryParse(value.trim().replaceAll(',', '.'));
+
+String? _positiveNumberValidator(String? value) {
+  final number = _parseNumber(value ?? '');
+  return number == null || !number.isFinite || number <= 0
+      ? 'Informe uma quantidade maior que zero'
+      : null;
+}
+
+String _selectedStockUnit(
+  List<StockItemRecord> stockItems,
+  String? stockItemId,
+) =>
+    stockItems.firstWhere((item) => item.id == stockItemId).unit;
+
+String _formatQuantity(double value) => value
+    .toStringAsFixed(2)
+    .replaceFirst(RegExp(r'0+$'), '')
+    .replaceFirst(RegExp(r'\.$'), '');
 
 String _formatDate(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}/'

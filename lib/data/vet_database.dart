@@ -3,7 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 class VetDatabase {
   static const _databaseName = 'veterinario.db';
-  static const _databaseVersion = 3;
+  static const _databaseVersion = 4;
 
   static Future<Database> open() async {
     final databasePath = await getDatabasesPath();
@@ -158,11 +158,23 @@ class VetDatabase {
       );
     }
     if (oldVersion < 3) {
-      await _createHealthStockSchema(database);
+      await _createHealthStockSchema(database, includeReproductionLinks: false);
+    }
+    if (oldVersion < 4) {
+      await _addReproductionStockLinks(database);
     }
   }
 
-  static Future<void> _createHealthStockSchema(Database database) async {
+  static Future<void> _createHealthStockSchema(
+    Database database, {
+    bool includeReproductionLinks = true,
+  }) async {
+    final reproductionLinks = includeReproductionLinks
+        ? '''
+          protocol_step_id TEXT REFERENCES protocol_steps(id) ON DELETE RESTRICT,
+          insemination_id TEXT REFERENCES inseminations(id) ON DELETE RESTRICT,
+        '''
+        : '';
     await database.execute('''
         CREATE TABLE stock_items (
           id TEXT PRIMARY KEY NOT NULL,
@@ -182,6 +194,7 @@ class VetDatabase {
           quantity_delta REAL NOT NULL CHECK (quantity_delta != 0),
           reason TEXT NOT NULL,
           treatment_id TEXT REFERENCES treatments(id) ON DELETE RESTRICT,
+          $reproductionLinks
           created_at TEXT NOT NULL
         )
       ''');
@@ -214,6 +227,36 @@ class VetDatabase {
     await database.execute(
       'CREATE INDEX movements_stock_date_idx '
       'ON stock_movements(stock_item_id, created_at)',
+    );
+    if (includeReproductionLinks) {
+      await _createReproductionStockIndexes(database);
+    }
+  }
+
+  static Future<void> _addReproductionStockLinks(Database database) async {
+    await database.execute(
+      'ALTER TABLE stock_movements ADD COLUMN protocol_step_id TEXT '
+      'REFERENCES protocol_steps(id) ON DELETE RESTRICT',
+    );
+    await database.execute(
+      'ALTER TABLE stock_movements ADD COLUMN insemination_id TEXT '
+      'REFERENCES inseminations(id) ON DELETE RESTRICT',
+    );
+    await _createReproductionStockIndexes(database);
+  }
+
+  static Future<void> _createReproductionStockIndexes(
+    Database database,
+  ) async {
+    await database.execute(
+      'CREATE UNIQUE INDEX movements_protocol_step_stock_idx '
+      'ON stock_movements(protocol_step_id, stock_item_id) '
+      'WHERE protocol_step_id IS NOT NULL',
+    );
+    await database.execute(
+      'CREATE UNIQUE INDEX movements_insemination_stock_idx '
+      'ON stock_movements(insemination_id, stock_item_id) '
+      'WHERE insemination_id IS NOT NULL',
     );
   }
 }
