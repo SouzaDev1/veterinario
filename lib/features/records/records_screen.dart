@@ -653,7 +653,14 @@ class _FarmManagementScreenState extends State<FarmManagementScreen> {
       children: [
         Card(
           child: ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+            leading: CircleAvatar(
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+              foregroundColor:
+                  Theme.of(context).colorScheme.onPrimaryContainer,
+              child: _profile == null
+                  ? const Icon(Icons.person_outline)
+                  : Text(_profileInitials(_profile!.fullName)),
+            ),
             title: Text(
               _profile == null
                   ? 'Perfil do veterinário'
@@ -754,3 +761,16 @@ String? _requiredValidator(String? value) =>
 String _formatDate(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}/'
     '${date.month.toString().padLeft(2, '0')}/${date.year}';
+
+String _profileInitials(String fullName) {
+  final names = fullName
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((name) => name.isNotEmpty)
+      .toList();
+  if (names.isEmpty) return '?';
+  return names.length == 1
+      ? names.first.substring(0, 1).toUpperCase()
+      : '${names.first.substring(0, 1)}'
+          '${names.last.substring(0, 1)}'.toUpperCase();
+}
