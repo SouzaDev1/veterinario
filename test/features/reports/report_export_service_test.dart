@@ -5,6 +5,8 @@ import 'package:veterinario/data/reports_repository.dart';
 import 'package:veterinario/features/reports/report_export_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   final service = ReportExportService();
   final report = ReportData(
     kind: ReportKind.monthlyAppointments,
