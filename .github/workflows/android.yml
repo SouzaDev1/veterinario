@@ -1,8 +1,8 @@
-name: Test and build Android
+name: Test, build and deploy VetPro
 
 on:
   push:
-    branches: [main]
+    branches: [main, web-pwa]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -29,17 +29,29 @@ jobs:
           flutter-version: 3.44.9
           cache: true
 
-      - name: Create native project directories
-        run: flutter create --platforms=android,ios --org com.veterinario --project-name veterinario .
+      - name: Create native and web project directories
+        run: flutter create --platforms=android,ios,web --org com.veterinario --project-name veterinario .
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Prepare SQLite web worker
+        run: dart run sqflite_common_ffi_web:setup
 
       - name: Analyze
         run: flutter analyze
 
       - name: Run tests
         run: flutter test
+
+      - name: Build installable web app
+        run: flutter build web --base-href /veterinario/
+
+      - name: Upload web app for Pages
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/web-pwa')
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
 
       - name: Build development APK
         if: github.event_name != 'pull_request'
@@ -53,3 +65,18 @@ jobs:
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+  deploy-pages:
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/web-pwa')
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

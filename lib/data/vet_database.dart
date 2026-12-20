@@ -3,7 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 class VetDatabase {
   static const _databaseName = 'veterinario.db';
-  static const _databaseVersion = 1;
+  static const _databaseVersion = 2;
 
   static Future<Database> open() async {
     final databasePath = await getDatabasesPath();
@@ -14,6 +14,7 @@ class VetDatabase {
         await database.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: createSchema,
+      onUpgrade: upgradeSchema,
     );
   }
 
@@ -111,6 +112,7 @@ class VetDatabase {
     await database.execute('''
         CREATE TABLE calvings (
           id TEXT PRIMARY KEY NOT NULL,
+          protocol_id TEXT NOT NULL UNIQUE REFERENCES protocols(id) ON DELETE RESTRICT,
           animal_id TEXT NOT NULL REFERENCES animals(id) ON DELETE RESTRICT,
           calf_id TEXT NOT NULL UNIQUE REFERENCES animals(id) ON DELETE RESTRICT,
           expected_on TEXT NOT NULL,
@@ -137,5 +139,22 @@ class VetDatabase {
     await database.execute(
       'CREATE INDEX steps_due_date_idx ON protocol_steps(due_date)',
     );
+  }
+
+  static Future<void> upgradeSchema(
+    Database database,
+    int oldVersion,
+    int _,
+  ) async {
+    if (oldVersion < 2) {
+      await database.execute(
+        'ALTER TABLE calvings ADD COLUMN protocol_id TEXT '
+        'REFERENCES protocols(id) ON DELETE RESTRICT',
+      );
+      await database.execute(
+        'CREATE UNIQUE INDEX calvings_protocol_idx ON calvings(protocol_id) '
+        'WHERE protocol_id IS NOT NULL',
+      );
+    }
   }
 }
