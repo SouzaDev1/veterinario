@@ -28,6 +28,8 @@ aparelho; nao exige login e nao sincroniza dados com a nuvem.
 - [x] Painel inicial com alertas de estoque abaixo do mínimo e carências ativas.
 - [x] Assistente local para consultas de animais, reprodução, agenda, estoque,
   tratamentos e carências; início de protocolo requer confirmação explícita.
+- [x] Botão de atualização da PWA aparece somente quando o build publicado é
+  diferente da versão aberta e some após recarregar a versão nova.
 - [ ] Notificacoes locais para etapas e eventos previstos.
 - [ ] Relatorios PDF/CSV.
 - [ ] Registro de alteracoes, exportacao e exclusao de dados.

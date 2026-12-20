@@ -45,7 +45,12 @@ jobs:
         run: flutter test
 
       - name: Build installable web app
-        run: flutter build web --base-href /veterinario/
+        env:
+          VETPRO_BUILD_SHA: ${{ github.sha }}
+        run: flutter build web --base-href /veterinario/ --dart-define=VETPRO_BUILD_SHA=$VETPRO_BUILD_SHA
+
+      - name: Write deployed build version
+        run: printf '{"sha":"%s"}\n' "$GITHUB_SHA" > build/web/app_version.json
 
       - name: Upload web app for Pages
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/web-pwa')

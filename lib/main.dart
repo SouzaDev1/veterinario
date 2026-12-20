@@ -1,14 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
+import 'data/app_update_repository.dart';
 import 'data/vet_database.dart';
 import 'features/agenda/agenda_screen.dart';
 import 'features/assistant/local_assistant_sheet.dart';
 import 'features/home/home_dashboard_screen.dart';
 import 'features/records/records_screen.dart';
 import 'features/reproduction/reproduction_screen.dart';
+import 'platform/app_reload.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -100,8 +105,12 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _selectedIndex = 0;
+  late final AppUpdateRepository _appUpdates;
+  Timer? _updateCheckTimer;
+  bool _checkingForUpdate = false;
+  bool _updateAvailable = false;
 
   static const _pages = <_HomePageData>[
     _HomePageData(
@@ -137,6 +146,52 @@ class _HomeShellState extends State<HomeShell> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _appUpdates = AppUpdateRepository();
+    WidgetsBinding.instance.addObserver(this);
+    if (kIsWeb) {
+      _checkForUpdate();
+      _updateCheckTimer = Timer.periodic(
+        const Duration(minutes: 2),
+        (_) => _checkForUpdate(),
+      );
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkForUpdate();
+  }
+
+  Future<void> _checkForUpdate() async {
+    if (!kIsWeb || _checkingForUpdate) return;
+    _checkingForUpdate = true;
+    try {
+      final available = await _appUpdates.hasUpdate();
+      if (mounted && available != _updateAvailable) {
+        setState(() => _updateAvailable = available);
+      }
+    } on TimeoutException catch (error) {
+      debugPrint('A verificação de atualização expirou: $error');
+    } on http.ClientException catch (error) {
+      debugPrint('Não foi possível verificar atualização: $error');
+    } on AppUpdateCheckException catch (error) {
+      debugPrint('Falha ao verificar versão do VetPro: $error');
+    } finally {
+      _checkingForUpdate = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _updateCheckTimer?.cancel();
+    _appUpdates.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final page = _pages[_selectedIndex];
     return Scaffold(
@@ -145,6 +200,17 @@ class _HomeShellState extends State<HomeShell> {
           'VetPro',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
+        actions: [
+          if (_updateAvailable)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: TextButton.icon(
+                onPressed: reloadForUpdate,
+                icon: const Icon(Icons.system_update_alt),
+                label: const Text('Atualizar'),
+              ),
+            ),
+        ],
       ),
       body: SafeArea(
         child: switch (_selectedIndex) {
