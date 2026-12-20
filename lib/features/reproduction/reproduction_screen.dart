@@ -235,9 +235,12 @@ class _ReproductionScreenState extends State<ReproductionScreen> {
         farmId: protocol.farmId,
       );
     } catch (error) {
-      _showMessage('Não foi possível carregar o estoque: $error');
+      if (mounted) {
+        _showMessage('Não foi possível carregar o estoque: $error');
+      }
       return;
     }
+    if (!mounted) return;
 
     final quantity = TextEditingController();
     final formKey = GlobalKey<FormState>();
@@ -343,9 +346,12 @@ class _ReproductionScreenState extends State<ReproductionScreen> {
         stockItemId: stockItemId,
         quantityUsed: usedQuantity,
       );
+      if (!mounted) return;
       await _load();
     } catch (error) {
-      _showMessage('Não foi possível registrar a etapa: $error');
+      if (mounted) {
+        _showMessage('Não foi possível registrar a etapa: $error');
+      }
     }
   }
 
@@ -363,7 +369,16 @@ class _ReproductionScreenState extends State<ReproductionScreen> {
         farmId: protocol.farmId,
       );
     } catch (error) {
-      _showMessage('Não foi possível carregar o estoque: $error');
+      if (mounted) {
+        _showMessage('Não foi possível carregar o estoque: $error');
+      }
+      bull.dispose();
+      batch.dispose();
+      inseminator.dispose();
+      quantity.dispose();
+      return;
+    }
+    if (!mounted) {
       bull.dispose();
       batch.dispose();
       inseminator.dispose();
@@ -500,7 +515,7 @@ class _ReproductionScreenState extends State<ReproductionScreen> {
     batch.dispose();
     inseminator.dispose();
     quantity.dispose();
-    if (recorded == true) await _load();
+    if (recorded == true && mounted) await _load();
   }
 
   Future<void> _recordDiagnosis(ReproductionTask task) async {
