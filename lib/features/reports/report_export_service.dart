@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
@@ -38,7 +39,13 @@ class ReportExportService {
   }
 
   Future<Uint8List> createPdf(ReportData report) async {
-    final document = pw.Document();
+    final fontData = await rootBundle.load(
+      'assets/fonts/Roboto[wdth,wght].ttf',
+    );
+    final font = pw.Font.ttf(fontData);
+    final document = pw.Document(
+      theme: pw.ThemeData.withFont(base: font, bold: font),
+    );
     final green = PdfColor.fromHex('#14532D');
     final lightGreen = PdfColor.fromHex('#DCFCE7');
     document.addPage(

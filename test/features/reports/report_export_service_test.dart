@@ -9,7 +9,7 @@ void main() {
   final report = ReportData(
     kind: ReportKind.monthlyAppointments,
     veterinarianName: 'Dra. Ana',
-    farmName: 'Fazenda Um',
+    farmName: 'Fazenda São João',
     clientName: 'Cliente',
     period: '01/11/2026 a 30/11/2026',
     headers: const ['Atendimento', 'Observação'],
@@ -20,9 +20,10 @@ void main() {
   );
 
   test('CSV uses UTF-8 BOM, escaped cells, and CRLF separators', () {
-    final csv = utf8.decode(service.createCsv(report));
+    final bytes = service.createCsv(report);
+    final csv = utf8.decode(bytes);
 
-    expect(csv, startsWith('\uFEFF'));
+    expect(bytes.take(3), [0xEF, 0xBB, 0xBF]);
     expect(csv, contains('"Produto, ""especial""\nconfirmado"'));
     expect(csv, contains('\r\n'));
   });
