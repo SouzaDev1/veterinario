@@ -3,7 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 class VetDatabase {
   static const _databaseName = 'veterinario.db';
-  static const _databaseVersion = 2;
+  static const _databaseVersion = 3;
 
   static Future<Database> open() async {
     final databasePath = await getDatabasesPath();
@@ -130,6 +130,7 @@ class VetDatabase {
           created_at TEXT NOT NULL
         )
       ''');
+    await _createHealthStockSchema(database);
     await database.execute(
       'CREATE INDEX animals_farm_status_idx ON animals(farm_id, status)',
     );
@@ -156,5 +157,63 @@ class VetDatabase {
         'WHERE protocol_id IS NOT NULL',
       );
     }
+    if (oldVersion < 3) {
+      await _createHealthStockSchema(database);
+    }
+  }
+
+  static Future<void> _createHealthStockSchema(Database database) async {
+    await database.execute('''
+        CREATE TABLE stock_items (
+          id TEXT PRIMARY KEY NOT NULL,
+          farm_id TEXT NOT NULL REFERENCES farms(id) ON DELETE RESTRICT,
+          product_name TEXT NOT NULL,
+          category TEXT NOT NULL,
+          unit TEXT NOT NULL,
+          quantity_on_hand REAL NOT NULL CHECK (quantity_on_hand >= 0),
+          minimum_quantity REAL NOT NULL CHECK (minimum_quantity >= 0),
+          created_at TEXT NOT NULL
+        )
+      ''');
+    await database.execute('''
+        CREATE TABLE stock_movements (
+          id TEXT PRIMARY KEY NOT NULL,
+          stock_item_id TEXT NOT NULL REFERENCES stock_items(id) ON DELETE RESTRICT,
+          quantity_delta REAL NOT NULL CHECK (quantity_delta != 0),
+          reason TEXT NOT NULL,
+          treatment_id TEXT REFERENCES treatments(id) ON DELETE RESTRICT,
+          created_at TEXT NOT NULL
+        )
+      ''');
+    await database.execute('''
+        CREATE TABLE treatments (
+          id TEXT PRIMARY KEY NOT NULL,
+          animal_id TEXT NOT NULL REFERENCES animals(id) ON DELETE RESTRICT,
+          stock_item_id TEXT REFERENCES stock_items(id) ON DELETE RESTRICT,
+          product TEXT NOT NULL,
+          dose TEXT NOT NULL,
+          route TEXT NOT NULL,
+          quantity_used REAL CHECK (quantity_used > 0),
+          milk_withdrawal_days INTEGER NOT NULL CHECK (milk_withdrawal_days >= 0),
+          meat_withdrawal_days INTEGER NOT NULL CHECK (meat_withdrawal_days >= 0),
+          treated_on TEXT NOT NULL,
+          milk_release_on TEXT NOT NULL,
+          meat_release_on TEXT NOT NULL,
+          notes TEXT,
+          created_at TEXT NOT NULL
+        )
+      ''');
+    await database.execute(
+      'CREATE UNIQUE INDEX stock_items_farm_product_idx '
+      'ON stock_items(farm_id, product_name COLLATE NOCASE)',
+    );
+    await database.execute(
+      'CREATE INDEX treatments_animal_date_idx '
+      'ON treatments(animal_id, treated_on)',
+    );
+    await database.execute(
+      'CREATE INDEX movements_stock_date_idx '
+      'ON stock_movements(stock_item_id, created_at)',
+    );
   }
 }

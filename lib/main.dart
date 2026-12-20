@@ -5,6 +5,7 @@ import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
 import 'data/vet_database.dart';
 import 'features/agenda/agenda_screen.dart';
+import 'features/assistant/local_assistant_sheet.dart';
 import 'features/home/home_dashboard_screen.dart';
 import 'features/records/records_screen.dart';
 import 'features/reproduction/reproduction_screen.dart';
@@ -26,7 +27,7 @@ class VeterinarioApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const forest = Color(0xFF14532D);
     return MaterialApp(
-      title: 'Veterinário',
+      title: 'VetPro',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
@@ -131,7 +132,7 @@ class _HomeShellState extends State<HomeShell> {
       title: 'Mais',
       icon: Icons.grid_view_rounded,
       message: 'Ferramentas do Veterinário',
-      detail: 'Configurações, saúde, estoque e relatórios serão adicionados por etapas.',
+      detail: 'Perfil, fazendas, saúde e estoque; relatórios seguem em desenvolvimento.',
     ),
   ];
 
@@ -141,7 +142,7 @@ class _HomeShellState extends State<HomeShell> {
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          'Veterinário',
+          'VetPro',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
@@ -152,6 +153,7 @@ class _HomeShellState extends State<HomeShell> {
               onOpenAnimals: () => setState(() => _selectedIndex = 1),
               onOpenReproduction: () => setState(() => _selectedIndex = 2),
               onOpenAgenda: () => setState(() => _selectedIndex = 3),
+              onOpenMore: () => setState(() => _selectedIndex = 4),
             ),
           1 => AnimalRecordsScreen(
               database: widget.database,
@@ -164,15 +166,15 @@ class _HomeShellState extends State<HomeShell> {
         },
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('O assistente será conectado em uma etapa posterior.'),
-            ),
-          );
-        },
+        onPressed: () => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => LocalAssistantSheet(database: widget.database),
+        ),
         icon: const Icon(Icons.smart_toy_rounded),
-        label: const Text('Assistente'),
+        label: const Text('Assistente local'),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,

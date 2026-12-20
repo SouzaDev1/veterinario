@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/veterinary_repository.dart';
+import '../health/health_stock_screen.dart';
 
 class AnimalRecordsScreen extends StatefulWidget {
   const AnimalRecordsScreen({
@@ -653,7 +654,14 @@ class _FarmManagementScreenState extends State<FarmManagementScreen> {
       children: [
         Card(
           child: ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+            leading: CircleAvatar(
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+              foregroundColor:
+                  Theme.of(context).colorScheme.onPrimaryContainer,
+              child: _profile == null
+                  ? const Icon(Icons.person_outline)
+                  : Text(_profileInitials(_profile!.fullName)),
+            ),
             title: Text(
               _profile == null
                   ? 'Perfil do veterinário'
@@ -704,8 +712,27 @@ class _FarmManagementScreenState extends State<FarmManagementScreen> {
             leading: const Icon(Icons.cloud_off_outlined),
             title: const Text('Dados no aparelho'),
             subtitle: const Text(
-              'Fazendas e animais são salvos localmente e funcionam sem internet.',
+              'Fazendas, animais, tratamentos e estoque ficam neste aparelho.',
             ),
+          ),
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.medical_services_outlined),
+            title: const Text('Saúde e estoque'),
+            subtitle: const Text(
+              'Registre tratamentos, carências e movimentações de estoque.',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              await Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      HealthStockScreen(database: widget.database),
+                ),
+              );
+              if (mounted) await _load();
+            },
           ),
         ),
       ],
@@ -754,3 +781,16 @@ String? _requiredValidator(String? value) =>
 String _formatDate(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}/'
     '${date.month.toString().padLeft(2, '0')}/${date.year}';
+
+String _profileInitials(String fullName) {
+  final names = fullName
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((name) => name.isNotEmpty)
+      .toList();
+  if (names.isEmpty) return '?';
+  return names.length == 1
+      ? names.first.substring(0, 1).toUpperCase()
+      : '${names.first.substring(0, 1)}'
+          '${names.last.substring(0, 1)}'.toUpperCase();
+}
